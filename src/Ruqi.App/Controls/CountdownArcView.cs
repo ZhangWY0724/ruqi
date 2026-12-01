@@ -1,7 +1,7 @@
 namespace Ruqi.App.Controls;
 
 /// <summary>
-/// 首页弧形刻度倒计时表盘：统一以 30 天满刻度线性映射，还原 design_v2 弧形表盘质感。
+/// 首页无框精密辐射刻度倒计时表盘（方案 C）：统一以 30 天满刻度线性映射。
 /// </summary>
 public sealed class CountdownArcView : GraphicsView
 {
@@ -27,119 +27,115 @@ public sealed class CountdownArcView : GraphicsView
 
     public CountdownArcView()
     {
-        HeightRequest = 176;
-        WidthRequest = 240;
+        HeightRequest = 166;
+        WidthRequest = 272;
         HorizontalOptions = LayoutOptions.Center;
-        Drawable = new ArcDrawable(this);
+        Drawable = new PrecisionTickDrawable(this);
     }
 
-    private sealed class ArcDrawable(CountdownArcView owner) : IDrawable
+    private sealed class PrecisionTickDrawable(CountdownArcView owner) : IDrawable
     {
-        // 从左下 215° 顺时针扫过顶部 90° 到右下 -35°（总跨度 250°）
-        private const float StartDeg = 215f;
-        private const float SweepDeg = 250f;
+        // 从左下 214° 顺时针扫过顶部 90° 到右下 -34°（总跨度 248°）
+        private const float StartDeg = 214f;
+        private const float SweepDeg = 248f;
+        private const int TickSegments = 44;
+
+        private static readonly Color LitPrimary = Color.FromArgb("#5B6CF9");
+        private static readonly Color LitToday = Color.FromArgb("#E89B2D");
+        private static readonly Color UnlitTick = Color.FromArgb("#DCE2F0");
+        private static readonly Color SubtitleColor = Color.FromArgb("#8A94A6");
+        private static readonly Color UnitColor = Color.FromArgb("#68738A");
+        private static readonly Color NumberColor = Color.FromArgb("#182033");
 
         public void Draw(ICanvas canvas, RectF dirtyRect)
         {
             var cx = dirtyRect.Center.X;
-            var cy = dirtyRect.Y + dirtyRect.Height * 0.60f;
-            var radius = Math.Min(dirtyRect.Width * 0.39f, dirtyRect.Height * 0.47f);
-            if (radius <= 10) return;
+            var cy = dirtyRect.Y + dirtyRect.Height * 0.63f;
+            var outerRadius = Math.Min(dirtyRect.Width * 0.34f, dirtyRect.Height * 0.54f);
+            if (outerRadius <= 16) return;
 
             canvas.SaveState();
-
-            // 1. 底层背景轨道
-            canvas.StrokeColor = Color.FromArgb("#E6EAF5");
-            canvas.StrokeSize = 10f;
             canvas.StrokeLineCap = LineCap.Round;
-            canvas.DrawPath(BuildArcPath(cx, cy, radius, StartDeg, SweepDeg));
 
-            // 2. 计算 30 天满刻度进度比例
+            // 1. 计算 30 天满刻度进度比例
             var progress = 0f;
+            var isToday = owner.HasPlan && owner.DaysRemaining <= 0;
             if (owner.HasPlan)
             {
                 var clamped = Math.Clamp(owner.DaysRemaining, 0, 30);
                 progress = clamped >= 30 ? 0.08f : Math.Clamp((30f - clamped) / 30f, 0.08f, 1f);
             }
 
-            // 3. 外圈刻度短线（共 32 根）
-            const int tickCount = 32;
-            var tickInner = radius - 14f;
-            var tickOuter = radius - 8f;
-            for (var i = 0; i <= tickCount; i++)
+            // 2. 精密辐射刻度环（45 根圆角短棒，每 4 格一根主刻度）
+            for (var i = 0; i <= TickSegments; i++)
             {
-                var frac = i / (float)tickCount;
+                var frac = i / (float)TickSegments;
                 var deg = StartDeg - frac * SweepDeg;
                 var rad = deg * MathF.PI / 180f;
                 var cos = MathF.Cos(rad);
                 var sin = MathF.Sin(rad);
 
-                var isLit = owner.HasPlan && frac <= progress + 0.01f;
-                canvas.StrokeColor = isLit ? Color.FromArgb("#8B98FF") : Color.FromArgb("#D5DCF0");
-                canvas.StrokeSize = i % 4 == 0 ? 2.1f : 1.3f;
-                var inner = i % 4 == 0 ? tickInner - 3f : tickInner;
-                canvas.DrawLine(cx + cos * inner, cy - sin * inner, cx + cos * tickOuter, cy - sin * tickOuter);
+                var isMajor = i % 4 == 0;
+                var isLit = owner.HasPlan && frac <= progress + 0.008f;
+
+                var tickLen = isMajor ? 14.5f : 9.8f;
+                var innerRadius = outerRadius - tickLen;
+
+                canvas.StrokeColor = isLit ? (isToday ? LitToday : LitPrimary) : UnlitTick;
+                canvas.StrokeSize = isMajor ? 2.6f : 1.7f;
+                canvas.DrawLine(
+                    cx + cos * innerRadius,
+                    cy - sin * innerRadius,
+                    cx + cos * outerRadius,
+                    cy - sin * outerRadius);
             }
 
-            // 4. 前景浅靛蓝进度弧
-            if (owner.HasPlan && progress > 0f)
-            {
-                canvas.StrokeColor = Color.FromArgb("#5B6CF9");
-                canvas.StrokeSize = 10f;
-                canvas.StrokeLineCap = LineCap.Round;
-                canvas.DrawPath(BuildArcPath(cx, cy, radius, StartDeg, SweepDeg * progress));
-
-                // 弧尾高亮圆点
-                var endDeg = StartDeg - SweepDeg * progress;
-                var endRad = endDeg * MathF.PI / 180f;
-                var ex = cx + MathF.Cos(endRad) * radius;
-                var ey = cy - MathF.Sin(endRad) * radius;
-                canvas.FillColor = Colors.White;
-                canvas.FillCircle(ex, ey, 3.2f);
-            }
-
-            // 5. 居中文字
+            // 3. 中央排版
             if (!owner.HasPlan)
             {
-                canvas.FontColor = Color.FromArgb("#68738A");
-                canvas.FontSize = 17f;
+                canvas.FontColor = SubtitleColor;
+                canvas.FontSize = 16f;
                 canvas.Font = Microsoft.Maui.Graphics.Font.DefaultBold;
                 canvas.DrawString("暂无计划续费", cx - 90, cy - 16, 180, 32, HorizontalAlignment.Center, VerticalAlignment.Center);
             }
             else
             {
-                canvas.FontColor = Color.FromArgb("#68738A");
-                canvas.FontSize = 13f;
+                canvas.FontColor = SubtitleColor;
+                canvas.FontSize = 12f;
                 canvas.Font = Microsoft.Maui.Graphics.Font.Default;
-                canvas.DrawString("距下次续费", cx - 70, cy - 40, 140, 22, HorizontalAlignment.Center, VerticalAlignment.Center);
+                canvas.DrawString("距下次续费", cx - 72, cy - 42, 144, 20, HorizontalAlignment.Center, VerticalAlignment.Center);
 
-                var mainText = owner.DaysRemaining <= 0 ? "今天" : $"{owner.DaysRemaining} 天";
-                canvas.FontColor = owner.DaysRemaining <= 0 ? Color.FromArgb("#E89B2D") : Color.FromArgb("#182033");
-                canvas.FontSize = 34f;
-                canvas.Font = Microsoft.Maui.Graphics.Font.DefaultBold;
-                canvas.DrawString(mainText, cx - 90, cy - 12, 180, 44, HorizontalAlignment.Center, VerticalAlignment.Center);
+                if (isToday)
+                {
+                    canvas.FontColor = LitToday;
+                    canvas.FontSize = 36f;
+                    canvas.Font = Microsoft.Maui.Graphics.Font.DefaultBold;
+                    canvas.DrawString("今天", cx - 90, cy - 14, 180, 48, HorizontalAlignment.Center, VerticalAlignment.Center);
+                }
+                else
+                {
+                    var numText = owner.DaysRemaining.ToString();
+                    const string unitText = "天";
+
+                    var numSize = canvas.GetStringSize(numText, Microsoft.Maui.Graphics.Font.DefaultBold, 44f);
+                    var unitSize = canvas.GetStringSize(unitText, Microsoft.Maui.Graphics.Font.Default, 15f);
+                    const float gap = 4f;
+                    var totalWidth = numSize.Width + gap + unitSize.Width;
+                    var startX = cx - totalWidth / 2f;
+
+                    canvas.FontColor = NumberColor;
+                    canvas.FontSize = 44f;
+                    canvas.Font = Microsoft.Maui.Graphics.Font.DefaultBold;
+                    canvas.DrawString(numText, startX, cy - 18, numSize.Width + 4f, 52, HorizontalAlignment.Left, VerticalAlignment.Center);
+
+                    canvas.FontColor = UnitColor;
+                    canvas.FontSize = 15f;
+                    canvas.Font = Microsoft.Maui.Graphics.Font.Default;
+                    canvas.DrawString(unitText, startX + numSize.Width + gap, cy - 3, unitSize.Width + 6f, 36, HorizontalAlignment.Left, VerticalAlignment.Center);
+                }
             }
 
             canvas.RestoreState();
-        }
-
-        private static PathF BuildArcPath(float cx, float cy, float r, float startDeg, float sweepClockwiseDeg)
-        {
-            const int segments = 72;
-            var path = new PathF();
-            for (var i = 0; i <= segments; i++)
-            {
-                var deg = startDeg - sweepClockwiseDeg * (i / (float)segments);
-                var rad = deg * MathF.PI / 180f;
-                var px = cx + MathF.Cos(rad) * r;
-                var py = cy - MathF.Sin(rad) * r;
-                if (i == 0)
-                    path.MoveTo(px, py);
-                else
-                    path.LineTo(px, py);
-            }
-
-            return path;
         }
     }
 }

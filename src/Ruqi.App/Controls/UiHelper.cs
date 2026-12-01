@@ -29,6 +29,26 @@ public static class UiHelper
         Content = content
     };
 
+    /// <summary>
+    /// 苹果极简轻盈卡片：去掉生硬灰边，使用极柔和的弥散微影浮于冷白画布上。
+    /// </summary>
+    public static Border CreateSoftCard(View content, Thickness? padding = null, double radius = 16, bool elevated = false) => new()
+    {
+        BackgroundColor = Colors.White,
+        Stroke = Color.FromArgb("#F0F2F8"),
+        StrokeThickness = 0.5,
+        StrokeShape = new RoundRectangle { CornerRadius = radius },
+        Padding = padding ?? new Thickness(16),
+        Shadow = new Shadow
+        {
+            Brush = new SolidColorBrush(Color.FromArgb("#182033")),
+            Offset = elevated ? new Point(0, 6) : new Point(0, 2),
+            Radius = elevated ? 16 : 10,
+            Opacity = elevated ? 0.07f : 0.045f
+        },
+        Content = content
+    };
+
     public static Border CreatePill(string text, Color bg, Color fg, double fontSize = 11) => new()
     {
         BackgroundColor = bg,

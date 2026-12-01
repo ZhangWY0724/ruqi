@@ -45,10 +45,19 @@ public sealed class HomePage : ContentPage
         _arcView = new CountdownArcView();
         _heroItemContainer = new Border
         {
-            BackgroundColor = UiHelper.PageBg,
-            StrokeThickness = 0,
-            StrokeShape = new RoundRectangle { CornerRadius = 14 },
-            Padding = new Thickness(12, 10),
+            BackgroundColor = Colors.White,
+            Stroke = Color.FromArgb("#F0F2F8"),
+            StrokeThickness = 0.5,
+            StrokeShape = new RoundRectangle { CornerRadius = 16 },
+            Padding = new Thickness(13, 11),
+            Margin = new Thickness(0, -12, 0, 0),
+            Shadow = new Shadow
+            {
+                Brush = new SolidColorBrush(Color.FromArgb("#182033")),
+                Offset = new Point(0, 6),
+                Radius = 16,
+                Opacity = 0.07f
+            },
             IsVisible = false
         };
 
@@ -101,14 +110,24 @@ public sealed class HomePage : ContentPage
         }, 0, 0);
 
         var addBtn = UiHelper.CreateCircleIconButtonAsync(VectorIconKind.Plus, OpenAddSubscriptionAsync);
+        addBtn.Stroke = Color.FromArgb("#F0F2F8");
+        addBtn.StrokeThickness = 0.5;
+        addBtn.Shadow = new Shadow
+        {
+            Brush = new SolidColorBrush(Color.FromArgb("#182033")),
+            Offset = new Point(0, 2),
+            Radius = 10,
+            Opacity = 0.045f
+        };
         header.Add(addBtn, 1, 0);
 
-        // 倒计时主卡
-        var heroCard = UiHelper.CreateCard(new VerticalStackLayout
+        // 无框精密刻度倒计时区（表盘直接呼吸在冷白画布上，下方轻薄悬浮条贴合弧口）
+        var heroSection = new VerticalStackLayout
         {
-            Spacing = 6,
+            Spacing = 0,
+            Padding = new Thickness(0, 4, 0, 2),
             Children = { _arcView, _heroItemContainer }
-        }, new Thickness(14, 10, 14, 14), 22);
+        };
 
         // 三列核心指标卡
         var metricsGrid = new Grid
@@ -148,7 +167,7 @@ public sealed class HomePage : ContentPage
                 Children =
                 {
                     header,
-                    heroCard,
+                    heroSection,
                     metricsGrid,
                     _pendingSection,
                     _upcomingSection,
@@ -160,7 +179,7 @@ public sealed class HomePage : ContentPage
 
     private Border BuildMetricCard(string title, Label valueLabel, Func<Task>? onTap)
     {
-        var card = UiHelper.CreateCard(new VerticalStackLayout
+        var card = UiHelper.CreateSoftCard(new VerticalStackLayout
         {
             Spacing = 6,
             HorizontalOptions = LayoutOptions.Center,
@@ -277,7 +296,7 @@ public sealed class HomePage : ContentPage
         };
         UiHelper.AttachClickAsync(addBtn, OpenAddSubscriptionAsync);
 
-        var card = UiHelper.CreateCard(new VerticalStackLayout
+        var card = UiHelper.CreateSoftCard(new VerticalStackLayout
         {
             Spacing = 8,
             HorizontalOptions = LayoutOptions.Fill,
@@ -428,9 +447,10 @@ public sealed class HomePage : ContentPage
             ColumnDefinitions =
             [
                 new ColumnDefinition(GridLength.Auto),
-                new ColumnDefinition(GridLength.Star)
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto)
             ],
-            ColumnSpacing = 12
+            ColumnSpacing = 11
         };
 
         grid.Add(new AppIconBadge
@@ -438,55 +458,44 @@ public sealed class HomePage : ContentPage
             IconKey = hero.Subscription.IconKey,
             AppName = hero.Subscription.AppName,
             BrandColorHex = hero.Subscription.BrandColor,
-            WidthRequest = 42,
-            HeightRequest = 42,
+            WidthRequest = 38,
+            HeightRequest = 38,
             VerticalOptions = LayoutOptions.Center
         }, 0, 0);
 
-        // 第一行：左应用名 + 账号胶囊（截断保护），右金额（独占右上角，绝不重叠）
-        var topRow = new Grid
+        // 中间：第一行应用名（+ 当天多笔紧凑胶囊），第二行日期 · 渠道 · 账号
+        var titleRow = new Grid
         {
             ColumnDefinitions =
             [
-                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto),
                 new ColumnDefinition(GridLength.Auto)
             ],
-            ColumnSpacing = 8
+            ColumnSpacing = 6,
+            HorizontalOptions = LayoutOptions.Start
         };
 
         var titleText = string.IsNullOrWhiteSpace(hero.Subscription.TierName)
             ? hero.Subscription.AppName
             : $"{hero.Subscription.AppName} · {hero.Subscription.TierName}";
 
-        topRow.Add(new Label
+        titleRow.Add(new Label
         {
             Text = titleText,
-            FontSize = 15,
+            FontSize = 14.5,
             FontAttributes = FontAttributes.Bold,
             TextColor = UiHelper.TextPrimary,
             LineBreakMode = LineBreakMode.TailTruncation,
             VerticalOptions = LayoutOptions.Center
         }, 0, 0);
 
-        topRow.Add(new Label
+        if (sameDayCount > 1)
         {
-            Text = FormatHelpers.FormatCny(hero.ExpectedAmountCents),
-            FontSize = 16,
-            FontAttributes = FontAttributes.Bold,
-            TextColor = UiHelper.TextPrimary,
-            VerticalOptions = LayoutOptions.Center
-        }, 1, 0);
-
-        // 第二行：左日期/渠道/账号，右「当天共N笔」胶囊（独占右下角，绝不挤压）
-        var bottomRow = new Grid
-        {
-            ColumnDefinitions =
-            [
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Auto)
-            ],
-            ColumnSpacing = 8
-        };
+            // 使用 Star + Auto 让长标题优先截断而不挤压「共N笔」胶囊
+            titleRow.ColumnDefinitions[0].Width = GridLength.Star;
+            titleRow.HorizontalOptions = LayoutOptions.Fill;
+            titleRow.Add(UiHelper.CreatePill($"共{sameDayCount}笔", UiHelper.PendingBg, UiHelper.PendingColor, 10.5), 1, 0);
+        }
 
         var subtitleParts = new List<string> { FormatHelpers.FormatMonthDay(hero.ScheduledDate) };
         if (!string.IsNullOrWhiteSpace(hero.Subscription.PaymentChannelName))
@@ -494,28 +503,51 @@ public sealed class HomePage : ContentPage
         if (!string.IsNullOrWhiteSpace(hero.Subscription.AccountDisplayCache))
             subtitleParts.Add(hero.Subscription.AccountDisplayCache);
 
-        bottomRow.Add(new Label
+        var centerStack = new VerticalStackLayout
         {
-            Text = string.Join(" · ", subtitleParts),
-            FontSize = 12,
-            TextColor = UiHelper.TextSecondary,
-            LineBreakMode = LineBreakMode.TailTruncation,
-            VerticalOptions = LayoutOptions.Center
-        }, 0, 0);
+            Spacing = 2.5,
+            VerticalOptions = LayoutOptions.Center,
+            Children =
+            {
+                titleRow,
+                new Label
+                {
+                    Text = string.Join(" · ", subtitleParts),
+                    FontSize = 12,
+                    TextColor = Color.FromArgb("#8A94A6"),
+                    LineBreakMode = LineBreakMode.TailTruncation,
+                    VerticalOptions = LayoutOptions.Center
+                }
+            }
+        };
+        grid.Add(centerStack, 1, 0);
 
-        if (sameDayCount > 1)
-        {
-            bottomRow.Add(UiHelper.CreatePill($"当天共{sameDayCount}笔", UiHelper.PendingBg, UiHelper.PendingColor, 11), 1, 0);
-        }
-
-        var rightStack = new VerticalStackLayout
+        // 右侧：预计金额 + 极轻右箭头
+        var rightStack = new HorizontalStackLayout
         {
             Spacing = 4,
             VerticalOptions = LayoutOptions.Center,
-            Children = { topRow, bottomRow }
+            Children =
+            {
+                new Label
+                {
+                    Text = FormatHelpers.FormatCny(hero.ExpectedAmountCents),
+                    FontSize = 15.5,
+                    FontAttributes = FontAttributes.Bold,
+                    TextColor = UiHelper.TextPrimary,
+                    VerticalOptions = LayoutOptions.Center
+                },
+                new Label
+                {
+                    Text = "›",
+                    FontSize = 15,
+                    TextColor = Color.FromArgb("#C0C7D6"),
+                    VerticalOptions = LayoutOptions.Center
+                }
+            }
         };
+        grid.Add(rightStack, 2, 0);
 
-        grid.Add(rightStack, 1, 0);
         return grid;
     }
 
@@ -593,7 +625,7 @@ public sealed class HomePage : ContentPage
         UiHelper.AttachClickAsync(confirmBtn, () => _confirmSheet.OpenAsync(item.Occurrence.Id));
         grid.Add(confirmBtn, 2, 0);
 
-        var card = UiHelper.CreateCard(grid, new Thickness(14, 12), 16);
+        var card = UiHelper.CreateSoftCard(grid, new Thickness(14, 12), 16);
         UiHelper.AttachTapAsync(card, async () => await OpenSubscriptionDetailAsync(item.Subscription.Id));
         return card;
     }
@@ -676,7 +708,7 @@ public sealed class HomePage : ContentPage
         };
         grid.Add(right, 2, 0);
 
-        var card = UiHelper.CreateCard(grid, new Thickness(14, 12), 16);
+        var card = UiHelper.CreateSoftCard(grid, new Thickness(14, 12), 16);
         UiHelper.AttachTapAsync(card, async () => await OpenSubscriptionDetailAsync(item.Subscription.Id));
         return card;
     }
