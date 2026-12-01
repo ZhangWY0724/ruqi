@@ -50,7 +50,7 @@ public sealed class HomePage : ContentPage
             StrokeThickness = 0.5,
             StrokeShape = new RoundRectangle { CornerRadius = 16 },
             Padding = new Thickness(13, 11),
-            Margin = new Thickness(0, -12, 0, 0),
+            Margin = new Thickness(0, 4, 0, 0),
             Shadow = new Shadow
             {
                 Brush = new SolidColorBrush(Color.FromArgb("#182033")),

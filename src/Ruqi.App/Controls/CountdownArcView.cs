@@ -27,7 +27,7 @@ public sealed class CountdownArcView : GraphicsView
 
     public CountdownArcView()
     {
-        HeightRequest = 166;
+        HeightRequest = 162;
         WidthRequest = 272;
         HorizontalOptions = LayoutOptions.Center;
         Drawable = new PrecisionTickDrawable(this);
@@ -50,7 +50,7 @@ public sealed class CountdownArcView : GraphicsView
         public void Draw(ICanvas canvas, RectF dirtyRect)
         {
             var cx = dirtyRect.Center.X;
-            var cy = dirtyRect.Y + dirtyRect.Height * 0.63f;
+            var cy = dirtyRect.Y + dirtyRect.Height * 0.61f;
             var outerRadius = Math.Min(dirtyRect.Width * 0.34f, dirtyRect.Height * 0.54f);
             if (outerRadius <= 16) return;
 
